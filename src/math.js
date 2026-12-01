@@ -115,8 +115,16 @@
   }
 
   function gcd(a, b) {
-    if (b === 0) return a;
-    else return gcd(b, mod(a, b));
+    a = Math.abs(a);
+    b = Math.abs(b);
+
+    while (b !== 0) {
+      const tmp = a;
+      a = b;
+      b = tmp;
+    }
+
+    return a;
   }
 
   function lcm(a, b) {
