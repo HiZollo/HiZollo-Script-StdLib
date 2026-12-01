@@ -129,18 +129,111 @@
     return result;
   }
 
-  function isPrime(num) {
-    if (num < 2) return false;
-    for (let i = 2; i <= sqrt(num); ++i) {
-      if (mod(num, i) === 0) return false;
+  function modPow(a, e, n) {
+    let r = 1;
+    while (e > 0) {
+      if (e & 1) r = r * a % n;
+      a = a * a % n;
+      e >>= 1;
     }
+    return r;
+  }
+
+  function isPrime(n) {
+    if (n < 2) return false;
+
+    for (const p of [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]) {
+      if (n % p === 0) return n === p;
+    }
+
+    let d = n - 1;
+    let s = 0;
+
+    while ((d & 1) === 0) {
+      d >>= 1;
+      s++;
+    }
+
+    const bases = [2, 325, 9375, 28178, 450775, 9780504, 1795265022];
+
+    for (const a of bases) {
+      if (a % n === 0) continue;
+      let x = modPow(a % n, d, n);
+      if (x === 1 || x === n - 1) continue;
+
+      let composite = true;
+
+      for (let r = 1; r < s; r++) {
+        x = x * x % n;
+        if (x === n - 1) {
+          composite = false;
+          break;
+        }
+      }
+
+      if (composite) return false;
+    }
+
     return true;
   }
+
+  function pollardRho(n) {
+    if (n % 2 === 0) return 2;
+    if (n % 3 === 0) return 3;
+
+    while (true) {
+      const c = Math.floor(Math.random() * 1000000) + 1;
+      let y = Math.floor(Math.random() * 1000000) + 1;
+      const f = x => (x * x + c) % n;
+
+      let g = 1;
+      let r = 1;
+      let q = 1;
+      let x, ys;
+
+      while (g === 1) {
+        x = y;
+        for (let i = 0; i < r; i++) y = f(y);
+
+        let k = 0;
+        while (k < r && g === 1) {
+          ys = y;
+          const limit = Math.min(128, r - k);
+          q = 1;
+
+          for (let i = 0; i < limit; i++) {
+            y = f(y);
+            q = q * Math.abs(x - y) % n;
+          }
+
+          g = gcd(q, n);
+          k += limit;
+        }
+
+        r *= 2;
+      }
+
+      if (g === n) do {
+        ys = f(ys);
+        g = gcd(Math.abs(x - ys), n);
+      } while (g === 1);
+
+      if (g !== n) return g;
+    }
+  }
+
+  function findFactor(n) {
+    if (n < 2) return 1
+    if (isPrime(n)) return n;
+    return pollardRho(n);
+  }
+
 
   function randomInt(min, max) {
     return ~~(random() * (max - min + 1) + min);
   }
   /**/
+
 
   __hzs_export("std.Math", {
     PI, E, 
@@ -152,6 +245,6 @@
     sinh, cosh, tanh, coth, sech, csch,
     arcsinh, arccosh, arctanh, arccoth, arcsech, arccsch,
     abs, random, ceil, floor, round,
-    mod, gcd, lcm, factorial, isPrime, randomInt
+    mod, gcd, lcm, factorial, modPow, isPrime, findFactor, randomInt
   })
 })()
