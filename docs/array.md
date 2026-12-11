@@ -17,9 +17,9 @@
 - `ArrayPop(arr)`：在陣列 arr 最後方移除一個物件。
 - `ArrayGet(arr, n)`：取得陣列 arr 第 n 個元素。
 - `ArraySet(arr, n, v)`：把陣列 arr 第 n 個元素設為 v。
-- `ArrayInsert(arr, n, a, b, c, ...)`
-- `ArrayRemove(arr, n, length)`
-- `ArraySize(arr)`
-- `ArraySlice(arr, start, end)`
-- `ArrayJoin(arr, sep)`
-- `ArrayToState(arr)`
+- `ArrayInsert(arr, n, a, b, c, ...)`：在陣列 arr 的索引 n 位置插入 a、b、c 等元素，數量不拘。
+- `ArrayRemove(arr, n, length)`：從陣列 arr 的索引 n 開始移除 length 個元素，未指定 length 時預設為 1。
+- `ArraySize(arr)`：取得陣列 arr 的長度。
+- `ArraySlice(arr, start, end)`：回傳陣列 arr 從索引 start 到 end（不含 end）之間的子陣列，未指定 end 時則切片至陣列結尾。
+- `ArrayJoin(arr, sep)`：將陣列 arr 的所有元素以 sep 作為分隔符號連接成字串，未指定 sep 時預設為 `,`。
+- `ArrayToState(arr)`：將陣列 arr 轉換成 State 容器（需同時匯入 `State` 模組）。
