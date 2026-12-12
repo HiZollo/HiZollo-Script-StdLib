@@ -115,11 +115,12 @@
   }
 
   function gcd(a, b) {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return NaN;
     a = Math.abs(a);
     b = Math.abs(b);
 
     while (b !== 0) {
-      const tmp = a;
+      const tmp = a % b;
       a = b;
       b = tmp;
     }
@@ -138,13 +139,20 @@
   }
 
   function modPow(a, e, n) {
-    let r = 1;
-    while (e > 0) {
-      if (e & 1) r = r * a % n;
-      a = a * a % n;
-      e >>= 1;
+    const modN = BigInt(n);
+    if (modN === 1n) return 0;
+
+    let base = ((BigInt(a) % modN) + modN) % modN;
+    let exp = BigInt(e);
+    let r = 1n;
+
+    while (exp > 0n) {
+      if (exp & 1n) r = r * base % modN;
+      base = base * base % modN;
+      exp >>= 1n;
     }
-    return r;
+
+    return Number(r);
   }
 
   function isPrime(n) {
@@ -154,26 +162,27 @@
       if (n % p === 0) return n === p;
     }
 
-    let d = n - 1;
+    const bn = BigInt(n);
+    let d = bn - 1n;
     let s = 0;
 
-    while ((d & 1) === 0) {
-      d >>= 1;
+    while ((d & 1n) === 0n) {
+      d >>= 1n;
       s++;
     }
 
-    const bases = [2, 325, 9375, 28178, 450775, 9780504, 1795265022];
+    const bases = [2n, 325n, 9375n, 28178n, 450775n, 9780504n, 1795265022n];
 
     for (const a of bases) {
-      if (a % n === 0) continue;
-      let x = modPow(a % n, d, n);
-      if (x === 1 || x === n - 1) continue;
+      if (a % bn === 0n) continue;
+      let x = BigInt(modPow(a % bn, d, bn));
+      if (x === 1n || x === bn - 1n) continue;
 
       let composite = true;
 
       for (let r = 1; r < s; r++) {
-        x = x * x % n;
-        if (x === n - 1) {
+        x = x * x % bn;
+        if (x === bn - 1n) {
           composite = false;
           break;
         }
@@ -185,48 +194,61 @@
     return true;
   }
 
+  function _gcdBig(a, b) {
+    while (b !== 0n) {
+      const tmp = a % b;
+      a = b;
+      b = tmp;
+    }
+    return a;
+  }
+
   function pollardRho(n) {
     if (n % 2 === 0) return 2;
     if (n % 3 === 0) return 3;
 
-    while (true) {
-      const c = Math.floor(Math.random() * 1000000) + 1;
-      let y = Math.floor(Math.random() * 1000000) + 1;
-      const f = x => (x * x + c) % n;
+    const bn = BigInt(n);
 
-      let g = 1;
+    while (true) {
+      const c = BigInt(Math.floor(Math.random() * (n - 1)) + 1);
+      let y = BigInt(Math.floor(Math.random() * (n - 1)) + 1);
+      const f = x => (x * x + c) % bn;
+
+      let g = 1n;
       let r = 1;
-      let q = 1;
+      let q = 1n;
       let x, ys;
 
-      while (g === 1) {
+      while (g === 1n) {
         x = y;
         for (let i = 0; i < r; i++) y = f(y);
 
         let k = 0;
-        while (k < r && g === 1) {
+        while (k < r && g === 1n) {
           ys = y;
           const limit = Math.min(128, r - k);
-          q = 1;
+          q = 1n;
 
           for (let i = 0; i < limit; i++) {
             y = f(y);
-            q = q * Math.abs(x - y) % n;
+            const diff = x > y ? x - y : y - x;
+            q = q * diff % bn;
           }
 
-          g = gcd(q, n);
+          g = _gcdBig(q, bn);
           k += limit;
         }
 
         r *= 2;
       }
 
-      if (g === n) do {
+      if (g === bn) do {
         ys = f(ys);
-        g = gcd(Math.abs(x - ys), n);
-      } while (g === 1);
+        const diff = x > ys ? x - ys : ys - x;
+        g = _gcdBig(diff, bn);
+      } while (g === 1n);
 
-      if (g !== n) return g;
+      if (g !== bn) return Number(g);
     }
   }
 
