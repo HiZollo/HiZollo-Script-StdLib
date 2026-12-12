@@ -4,10 +4,10 @@
   "description": "A pack of modules for HiZollo Script provided by HiZollo Official.",
   "main": "index.js",
   "types": "./index.d.ts",
-  "prepare": "npm run build",
   "files": ["build", "index.js", "index.d.ts"],
   "scripts": {
-    "build": "node scripts/build.js && node scripts/gen-types.js"
+    "build": "node scripts/build.js && node scripts/gen-types.js",
+    "prepare": "npm run build"
   },
   "type": "module",
   "author": "HiZollo Dev Team",
