@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "description": "A pack of modules for HiZollo Script provided by HiZollo Official.",
   "main": "index.js",
-  "files": ["build", "index.js"],
+  "types": "./index.d.ts",
   "prepare": "npm run build",
+  "files": ["build", "index.js", "index.d.ts"],
   "scripts": {
     "build": "node build.js"
   },
