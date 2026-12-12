@@ -1,84 +1,109 @@
-import { minify } from 'uglify-js';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+const fs = require('node:fs');
+const path = require('node:path');
 
-const SRC_DIR = path.resolve('./src');
-const BUILD_DIR = path.resolve('./build');
+const BUILD_DIR = path.join(__dirname, 'build');
 
-function extractPreamble(source) {
-  const lines = source.split(/\r?\n/);
-  let preambleEnd = 0;
+/**
+  * Parse preamble directives (`// #noimport`, `// #require "..."`) and
+  * `__hzs_export("std.<Name>")` from a built module file.
+  */
+function parseModuleFile(filePath) {
+  const content = fs.readFileSync(filePath, 'utf8');
+  const fallbackName = path.basename(filePath, '.js');
 
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
+  let noImport = false;
+  const requires = [];
 
-    if (!trimmed) {
-      preambleEnd = i + 1;
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('//')) break;
+
+    if (trimmed === '// #noimport') {
+      noImport = true;
       continue;
     }
 
-    if (!trimmed.startsWith('//')) break;
-
-    preambleEnd = i + 1;
+    const reqMatch = trimmed.match(/^\/\/\s*#require\s+"([^"]+)"$/);
+    if (reqMatch) {
+      requires.push(reqMatch[1]);
+    }
   }
 
+  const exportMatch = content.match(/__hzs_export\("std\.([^"]+)"/);
+  const name = exportMatch ? exportMatch[1] : fallbackName;
+
   return {
-    preamble: lines.slice(0, preambleEnd).join('\n'),
-    body: lines.slice(preambleEnd).join('\n'),
+    name,
+    path: filePath,
+    noImport,
+    requires,
   };
 }
 
-function minifyModule(source, filename) {
-  const { preamble, body } = extractPreamble(source);
+/**
+  * Load all built modules from `build/` once.
+  */
+function loadRegistry(buildDir = BUILD_DIR) {
+  const registry = new Map();
 
-  const result = minify(body);
-
-  if (result.error) {
-    throw new Error(`Failed to minify "${filename}": ${result.error.message}`, { cause: result.error },);
+  for (const entry of fs.readdirSync(buildDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.js')) continue;
+    const mod = parseModuleFile(path.join(buildDir, entry.name));
+    registry.set(mod.name, mod);
   }
 
-  if (typeof result.code !== 'string') {
-    throw new Error(`UglifyJS produced no output for "${filename}".`);
-  }
-
-  return preamble
-    ? `${preamble}\n${result.code}\n`
-    : `${result.code}\n`;
+  return registry;
 }
 
-function build() {
-  mkdirSync(BUILD_DIR, { recursive: true });
+const registry = loadRegistry();
 
-  const files = readdirSync(SRC_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
-    .map((entry) => entry.name)
-    .sort();
+const availableModules = [...registry.values()]
+  .filter(mod => !mod.noImport)
+  .map(mod => mod.name);
 
-  if (!files.length) {
-    console.warn('No JavaScript modules found in src/.');
-    return;
+/**
+  * Build an `includes` PathMap fragment for `@hizollo/hzscript` Compiler.
+  *
+  * - If `names` is omitted, includes all public (non-`#noimport`) modules.
+  * - Transitive `// #require` dependencies are resolved from preambles.
+  * - Does not include `core`; the host bot provides its own `core`.
+  *
+  * @param {string[]} [names]
+  * @returns {Record<string, string>}
+  */
+function useStdlib(names = availableModules) {
+  const includes = {};
+  const visited = new Set();
+
+  function resolve(name) {
+    if (visited.has(name)) return;
+    const mod = registry.get(name);
+    if (!mod) {
+      throw new Error(`Unknown stdlib module: "${name}"`);
+    }
+
+    visited.add(name);
+    for (const dep of mod.requires) {
+      resolve(dep);
+    }
+    includes[mod.name] = mod.path;
   }
 
-  for (const filename of files) {
-    const sourcePath = path.join(SRC_DIR, filename);
-    const outputPath = path.join(BUILD_DIR, filename);
-
-    const source = readFileSync(sourcePath, 'utf8');
-    const output = minifyModule(source, filename);
-
-    writeFileSync(outputPath, output, 'utf8');
-
-    console.log(`Built: ${filename}`);
+  for (const name of names) {
+    const mod = registry.get(name);
+    if (!mod) {
+      throw new Error(`Unknown stdlib module: "${name}"`);
+    }
+    if (mod.noImport) {
+      throw new Error(`Cannot directly select #noimport module: "${name}"`);
+    }
+    resolve(name);
   }
 
-  console.log(`\nBuild completed: ${files.length} module(s).`);
+  return includes;
 }
 
-try {
-  build();
-} catch (error) {
-  console.error('\nBuild failed:');
-  console.error(error);
-  process.exitCode = 1;
-}
-
+module.exports = {
+  useStdlib,
+  availableModules,
+};
