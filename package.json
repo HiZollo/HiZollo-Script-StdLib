@@ -7,7 +7,7 @@
   "prepare": "npm run build",
   "files": ["build", "index.js", "index.d.ts"],
   "scripts": {
-    "build": "node build.js"
+    "build": "node scripts/build.js && node scripts/gen-types.js"
   },
   "type": "module",
   "author": "HiZollo Dev Team",

@@ -1,7 +1,7 @@
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
 
-const BUILD_DIR = path.join(__dirname, 'build');
+const BUILD_DIR = path.join(import.meta.dirname, 'build');
 
 /**
   * Parse preamble directives (`// #noimport`, `// #require "..."`) and
@@ -103,7 +103,4 @@ function useStdlib(names = availableModules) {
   return includes;
 }
 
-module.exports = {
-  useStdlib,
-  availableModules,
-};
+export { useStdlib, availableModules }
